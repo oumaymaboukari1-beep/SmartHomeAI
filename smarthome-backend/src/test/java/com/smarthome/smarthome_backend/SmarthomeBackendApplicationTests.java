@@ -7,9 +7,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.smarthome.smarthome_backend.entity.PasswordResetToken;
 import com.smarthome.smarthome_backend.entity.User;
+import com.smarthome.smarthome_backend.repository.PasswordResetTokenRepository;
 import com.smarthome.smarthome_backend.repository.UserRepository;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.jdbc.core.JdbcTemplate;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -36,11 +39,60 @@ class SmarthomeBackendApplicationTests {
     private UserRepository users;
 
     @Autowired
+    private PasswordResetTokenRepository passwordResetTokens;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    @Autowired
     private PasswordEncoder passwordEncoder;
 
 	@Test
 	void contextLoads() {
 	}
+
+    @Test
+    void passwordResetEndpointsArePublicAndRejectInvalidTokens() throws Exception {
+        mockMvc.perform(post("/api/auth/password-reset/request")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"missing@example.com"}
+                                """))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.message").value(
+                        "If the account exists, a reset link has been sent."));
+
+        mockMvc.perform(post("/api/auth/password-reset/confirm")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"token":"invalid-token","newPassword":"new-secure-password"}
+                                """))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void passwordResetReplacesAnOlderTokenForTheSameUser() throws Exception {
+        var user = saveUser(uniqueEmail(), "USER");
+        var oldToken = new PasswordResetToken();
+        oldToken.setUser(user);
+        oldToken.setTokenHash("a".repeat(64));
+        oldToken.setExpiresAt(java.time.LocalDateTime.now().plusMinutes(10));
+        passwordResetTokens.saveAndFlush(oldToken);
+        jdbcTemplate.update(
+                "UPDATE password_reset_tokens SET created_at = ? WHERE id = ?",
+                java.sql.Timestamp.valueOf(java.time.LocalDateTime.now().minusMinutes(2)),
+                oldToken.getId());
+
+        mockMvc.perform(post("/api/auth/password-reset/request")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"%s"}
+                                """.formatted(user.getEmail())))
+                .andExpect(status().isAccepted());
+
+        var replacement = passwordResetTokens.findByUserId(user.getId()).orElseThrow();
+        org.junit.jupiter.api.Assertions.assertNotEquals("a".repeat(64), replacement.getTokenHash());
+    }
 
 	@Test
 	void registrationReturnsTokenAndAllowsAccessToProtectedApi() throws Exception {

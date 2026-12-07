@@ -1,0 +1,13 @@
+.eyebrow { color: #167f78; font-size: .75rem; font-weight: 800; letter-spacing: .16em; }
+.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; align-items: end; }
+.profile-form { display: grid; gap: 16px; max-width: 540px; }
+.card-actions { display: flex; gap: 6px; margin-top: 12px; }
+.alert-row, .admin-row { display: flex; justify-content: space-between; align-items: center; gap: 20px; }
+.admin-row p { margin-bottom: 0; color: #647781; }
+ion-segment { overflow-x: auto; justify-content: flex-start; }
+ion-segment-button { min-width: max-content; }
+.history-chart { max-height: 360px; overflow-y: auto; padding-right: 8px; }
+
+@media (max-width: 650px) {
+  .alert-row, .admin-row { align-items: flex-start; flex-direction: column; gap: 10px; }
+}

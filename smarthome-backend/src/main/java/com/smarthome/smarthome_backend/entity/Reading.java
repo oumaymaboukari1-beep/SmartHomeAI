@@ -20,6 +20,9 @@ public class Reading {
     @Column(name = "recorded_at", nullable = false)
     private LocalDateTime recordedAt;
 
+    @Column(name = "source_event_id", unique = true)
+    private String sourceEventId;
+
     @PrePersist
     public void prePersist() {
         if (recordedAt == null) recordedAt = LocalDateTime.now();
@@ -32,4 +35,6 @@ public class Reading {
     public void setConsumptionKwh(double consumptionKwh) { this.consumptionKwh = consumptionKwh; }
     public LocalDateTime getRecordedAt() { return recordedAt; }
     public void setRecordedAt(LocalDateTime recordedAt) { this.recordedAt = recordedAt; }
+    public String getSourceEventId() { return sourceEventId; }
+    public void setSourceEventId(String sourceEventId) { this.sourceEventId = sourceEventId; }
 }

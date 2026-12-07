@@ -39,9 +39,14 @@ $env:DB_URL = "jdbc:postgresql://localhost:5432/smarthome"
 $env:DB_USERNAME = "postgres"
 $env:DB_PASSWORD = $databasePassword
 $env:SERVER_PORT = "8081"
-if (-not $env:JWT_SECRET) {
+if ([string]::IsNullOrWhiteSpace($env:JWT_SECRET) -or $env:JWT_SECRET.Length -lt 32) {
     $secretBytes = [byte[]]::new(32)
-    [Security.Cryptography.RandomNumberGenerator]::Fill($secretBytes)
+    $randomNumberGenerator = [Security.Cryptography.RandomNumberGenerator]::Create()
+    try {
+        $randomNumberGenerator.GetBytes($secretBytes)
+    } finally {
+        $randomNumberGenerator.Dispose()
+    }
     $env:JWT_SECRET = [Convert]::ToBase64String($secretBytes)
 }
 
