@@ -42,6 +42,7 @@ export class HomePage implements OnInit {
 
   deviceName = '';
   deviceType = 'Autre';
+  deviceTypeManuallySelected = false;
   deviceLocation = '';
   readingDeviceId: number | null = null;
   readingValue = 0;
@@ -163,6 +164,43 @@ export class HomePage implements OnInit {
     if (value === 'USER' || value === 'ADMIN') this.changeRole(user, value);
   }
 
+  suggestDeviceType(event: CustomEvent<{ value?: string | null }>): void {
+    if (this.deviceTypeManuallySelected) return;
+
+    const name = (event.detail.value ?? '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, ' ')
+      .trim();
+
+    const categories: [string, string[]][] = [
+      ['Électroménager', [
+        'refrigerateur', 'frigo', 'congelateur', 'lave linge', 'machine a laver',
+        'lave vaisselle', 'seche linge', 'four', 'micro onde', 'aspirateur',
+        'cafetiere', 'bouilloire', 'grille pain', 'blender', 'mixeur',
+        'robot cuisine', 'plaque cuisson', 'table cuisson', 'hotte',
+      ]],
+      ['Éclairage', [
+        'lampe', 'ampoule', 'luminaire', 'eclairage', 'lumiere', 'spot',
+        'plafonnier', 'lustre', 'neon', 'guirlande lumineuse', 'applique',
+        'projecteur', 'bande lumineuse', 'led',
+      ]],
+      ['Chauffage', [
+        'chauffage', 'radiateur', 'chaudiere', 'climatiseur', 'climatisation',
+        'clim', 'thermostat', 'pompe a chaleur', 'poele', 'convecteur',
+        'chauffe eau', 'seche serviette', 'plancher chauffant',
+      ]],
+    ];
+
+    this.deviceType = categories.find(([, keywords]) =>
+      keywords.some(keyword => name.includes(keyword)))?.[0] ?? 'Autre';
+  }
+
+  onDeviceTypeChange(): void {
+    this.deviceTypeManuallySelected = true;
+  }
+
   addDevice(): void {
     if (!this.deviceName.trim() || this.saving) return;
     this.saving = true;
@@ -174,6 +212,8 @@ export class HomePage implements OnInit {
     }).pipe(finalize(() => { this.saving = false; })).subscribe({
       next: () => {
         this.deviceName = '';
+        this.deviceType = 'Autre';
+        this.deviceTypeManuallySelected = false;
         this.deviceLocation = '';
         this.refresh();
       },

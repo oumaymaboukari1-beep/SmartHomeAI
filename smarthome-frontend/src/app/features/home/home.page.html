@@ -76,14 +76,16 @@
         <ion-card-header><ion-card-title>Ajouter un appareil</ion-card-title></ion-card-header>
         <ion-card-content>
           <form class="form-grid" (ngSubmit)="addDevice()">
-            <ion-input label="Nom" labelPlacement="stacked" name="deviceName" [(ngModel)]="deviceName" required maxlength="100"></ion-input>
-            <ion-select label="Type" labelPlacement="stacked" name="deviceType" [(ngModel)]="deviceType">
+            <ion-input label="Nom" labelPlacement="stacked" name="deviceName" [(ngModel)]="deviceName"
+              (ionInput)="suggestDeviceType($event)" required maxlength="100"></ion-input>
+            <ion-select label="Type" labelPlacement="stacked" name="deviceType" [(ngModel)]="deviceType"
+              (ionChange)="onDeviceTypeChange()">
               <ion-select-option value="Éclairage">Éclairage</ion-select-option>
               <ion-select-option value="Chauffage">Chauffage</ion-select-option>
               <ion-select-option value="Électroménager">Électroménager</ion-select-option>
               <ion-select-option value="Autre">Autre</ion-select-option>
             </ion-select>
-            <ion-input label="Pièce (facultatif)" labelPlacement="stacked" name="deviceLocation" [(ngModel)]="deviceLocation" maxlength="120"></ion-input>
+            <ion-input label="Pièce" labelPlacement="stacked" name="deviceLocation" [(ngModel)]="deviceLocation" maxlength="120"></ion-input>
             <ion-button type="submit" [disabled]="saving || !deviceName.trim()">Ajouter</ion-button>
           </form>
         </ion-card-content>
