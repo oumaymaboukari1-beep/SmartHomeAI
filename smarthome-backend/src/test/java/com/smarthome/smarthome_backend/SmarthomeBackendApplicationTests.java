@@ -13,11 +13,16 @@ import com.smarthome.smarthome_backend.repository.PasswordResetTokenRepository;
 import com.smarthome.smarthome_backend.repository.UserRepository;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mail.SimpleMailMessage;
+import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.mockito.Mockito.verify;
+import org.mockito.ArgumentCaptor;
 
 @SpringBootTest(properties = {
         "spring.datasource.url=jdbc:h2:mem:smarthome;DB_CLOSE_DELAY=-1",
@@ -43,6 +48,9 @@ class SmarthomeBackendApplicationTests {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
+
+    @MockitoBean
+    private JavaMailSender mailSender;
 
     @Autowired
     private PasswordEncoder passwordEncoder;
@@ -92,6 +100,50 @@ class SmarthomeBackendApplicationTests {
 
         var replacement = passwordResetTokens.findByUserId(user.getId()).orElseThrow();
         org.junit.jupiter.api.Assertions.assertNotEquals("a".repeat(64), replacement.getTokenHash());
+    }
+
+    @Test
+    void passwordResetLinkChangesPasswordAndCanOnlyBeUsedOnce() throws Exception {
+        String email = uniqueEmail();
+        saveUser(email, "USER");
+
+        mockMvc.perform(post("/api/auth/password-reset/request")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"%s"}
+                                """.formatted(email)))
+                .andExpect(status().isAccepted());
+
+        var messageCaptor = ArgumentCaptor.forClass(SimpleMailMessage.class);
+        verify(mailSender).send(messageCaptor.capture());
+        var matcher = java.util.regex.Pattern.compile(
+                "http://localhost:8100/reset-password\\?token=([A-Za-z0-9_-]+)")
+                .matcher(messageCaptor.getValue().getText());
+        org.junit.jupiter.api.Assertions.assertTrue(matcher.find());
+        String token = matcher.group(1);
+
+        mockMvc.perform(post("/api/auth/password-reset/confirm")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"token":"%s","newPassword":"new-secure-password"}
+                                """.formatted(token)))
+                .andExpect(status().isNoContent());
+
+        org.junit.jupiter.api.Assertions.assertTrue(
+                passwordEncoder.matches("new-secure-password", users.findByEmailIgnoreCase(email)
+                        .orElseThrow().getPassword()));
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"%s","password":"new-secure-password"}
+                                """.formatted(email)))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/api/auth/password-reset/confirm")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"token":"%s","newPassword":"another-secure-password"}
+                                """.formatted(token)))
+                .andExpect(status().isBadRequest());
     }
 
 	@Test
